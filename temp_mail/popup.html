@@ -16,6 +16,21 @@
   <h3>TempMail AutoFill</h3>
   <p style="font-size: 12px; color: #6b7280; margin-bottom: 12px;">Activa o desactiva la inyección del botón en las contraseñas.</p>
   <button id="toggleBtn" class="toggle">Cargando...</button>
+  
+  <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 16px 0;">
+  
+  <button id="manualBtn" style="padding: 10px 16px; cursor: pointer; border-radius: 6px; border: 1px solid #d1d5db; background: #ffffff; color: #374151; font-weight: bold; width: 100%; transition: 0.2s; font-size: 14px;">Generar Email (Copiar)</button>
+  <p id="manualMsg" style="font-size: 11px; color: #10b981; margin-top: 8px; min-height: 15px; margin-bottom: 0;"></p>
+
+  <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 16px 0;">
+
+  <button id="inboxBtn" style="padding: 10px 16px; cursor: pointer; border-radius: 6px; border: none; background: #3b82f6; color: white; font-weight: bold; width: 100%; transition: 0.2s; font-size: 14px;">Ver Bandeja</button>
+  <div id="inboxMsg" style="font-size: 11px; color: #ef4444; margin-top: 8px; min-height: 15px;"></div>
+  
+  <div id="inboxList" style="text-align: left; margin-top: 10px; max-height: 200px; overflow-y: auto; font-size: 12px; display: none;">
+    <!-- Emails will be injected here -->
+  </div>
+
   <script src="popup.js"></script>
 </body>
 </html>

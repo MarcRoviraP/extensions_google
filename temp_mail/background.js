@@ -2,6 +2,7 @@
 
 let activePolls = {}; // tabId -> intervalId
 let isEnabled = true;
+let lastToken = null;
 
 chrome.storage.local.get(['isEnabled'], (res) => {
   isEnabled = res.isEnabled !== false;
@@ -21,10 +22,17 @@ chrome.storage.onChanged.addListener((changes, area) => {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!isEnabled) return false;
   if (message.action === 'generate_tempmail') {
-    handleGenerateTempmail(sender.tab.id)
+    const tabId = sender.tab ? sender.tab.id : 'popup';
+    handleGenerateTempmail(tabId)
       .then(res => sendResponse(res))
       .catch(err => sendResponse({ success: false, error: err.message }));
     return true; // Keep message channel open for async response
+  }
+  if (message.action === 'check_inbox') {
+    handleCheckInbox()
+      .then(res => sendResponse(res))
+      .catch(err => sendResponse({ success: false, error: err.message }));
+    return true;
   }
 });
 
@@ -58,6 +66,8 @@ async function handleGenerateTempmail(tabId) {
     });
     const { token: mailToken } = await tokenRes.json();
     if (!mailToken) throw new Error('Error obteniendo token del correo');
+
+    lastToken = mailToken; // Save token for manual inbox check
 
     // Clear existing poll for this tab if any
     if (activePolls[tabId]) clearInterval(activePolls[tabId]);
@@ -120,3 +130,33 @@ function startEmailPolling(tabId, token) {
     delete activePolls[tabId];
   }, 10 * 60 * 1000);
 }
+
+async function handleCheckInbox() {
+  if (!lastToken) return { success: false, error: 'No hay buzón activo. Genera un email primero.' };
+  
+  try {
+    const msgRes = await fetch('https://api.mail.tm/messages', {
+      headers: { 'Authorization': `Bearer ${lastToken}` }
+    });
+    if (!msgRes.ok) throw new Error('Error al conectar con la bandeja');
+
+    const msgData = await msgRes.json();
+    const messages = msgData['hydra:member'] || [];
+
+    // Fetch details for up to the first 5 messages
+    const details = [];
+    for (const msg of messages.slice(0, 5)) {
+      const msgDetailRes = await fetch(`https://api.mail.tm/messages/${msg.id}`, {
+        headers: { 'Authorization': `Bearer ${lastToken}` }
+      });
+      if (msgDetailRes.ok) {
+         details.push(await msgDetailRes.json());
+      }
+    }
+
+    return { success: true, messages: details };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+}
+
