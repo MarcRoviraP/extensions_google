@@ -73,31 +73,17 @@ document.addEventListener('DOMContentLoaded', () => {
           inboxMsg.style.color = '#6b7280';
           inboxMsg.textContent = 'Bandeja vacía.';
         } else {
-          inboxList.style.display = 'block';
-          response.messages.forEach(msg => {
-            const div = document.createElement('div');
-            div.style.borderBottom = '1px solid #e5e7eb';
-            div.style.paddingBottom = '8px';
-            div.style.marginBottom = '8px';
-            
-            const from = document.createElement('strong');
-            from.textContent = msg.from.address || 'Desconocido';
-            from.style.display = 'block';
-            
-            const subject = document.createElement('span');
-            subject.textContent = msg.subject || 'Sin Asunto';
-            subject.style.display = 'block';
-            subject.style.color = '#4b5563';
-
-            const snippet = document.createElement('div');
-            snippet.textContent = (msg.intro || '').substring(0, 50) + '...';
-            snippet.style.color = '#9ca3af';
-            snippet.style.marginTop = '4px';
-
-            div.appendChild(from);
-            div.appendChild(subject);
-            div.appendChild(snippet);
-            inboxList.appendChild(div);
+          chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
+            if (tabs[0]) {
+              chrome.tabs.sendMessage(tabs[0].id, {
+                action: 'show_inbox',
+                messages: response.messages
+              });
+              window.close(); // Cerramos el popup
+            } else {
+              inboxMsg.style.color = '#ef4444';
+              inboxMsg.textContent = 'No hay pestaña activa para mostrar.';
+            }
           });
         }
       } else {

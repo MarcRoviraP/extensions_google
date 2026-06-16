@@ -126,6 +126,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!isEnabled) return;
   if (message.action === 'email_received') {
     showEmailDialog(message.data);
+  } else if (message.action === 'show_inbox') {
+    showInboxDialog(message.messages);
   }
 });
 
@@ -142,6 +144,14 @@ function showEmailDialog(emailData) {
   const overlay = document.createElement('div');
   overlay.className = 'tempmail-dialog-overlay';
 
+  // Bloquear eventos para que no suban al DOM de la página (evita conflictos con React/Radix de Felo)
+  const stopEvents = (e) => e.stopPropagation();
+  overlay.addEventListener('click', stopEvents);
+  overlay.addEventListener('mousedown', stopEvents);
+  overlay.addEventListener('mouseup', stopEvents);
+  overlay.addEventListener('pointerdown', stopEvents);
+  overlay.addEventListener('pointerup', stopEvents);
+
   const dialog = document.createElement('div');
   dialog.className = 'tempmail-dialog';
 
@@ -151,16 +161,21 @@ function showEmailDialog(emailData) {
   const content = document.createElement('div');
   content.className = 'tempmail-dialog-content';
   
-  if (emailData.html) {
+  let htmlContent = emailData.html;
+  if (Array.isArray(htmlContent)) htmlContent = htmlContent.join('\n');
+  
+  if (htmlContent) {
     const iframe = document.createElement('iframe');
-    iframe.srcdoc = emailData.html;
+    iframe.srcdoc = htmlContent;
     content.appendChild(iframe);
   } else {
-    content.innerText = emailData.text || emailData.intro || 'Sin contenido';
+    let textContent = emailData.text || emailData.intro || 'Sin contenido';
+    if (Array.isArray(textContent)) textContent = textContent.join('\n');
+    content.innerText = textContent;
   }
 
-  const textContent = emailData.text || emailData.html || emailData.intro || '';
-  const codeMatch = textContent.match(/\b\d{4,6}\b/);
+  const rawTextForCode = String(emailData.text || htmlContent || emailData.intro || '');
+  const codeMatch = rawTextForCode.match(/\b\d{4,6}\b/);
   
   const actions = document.createElement('div');
   actions.className = 'tempmail-dialog-actions';
@@ -174,6 +189,83 @@ function showEmailDialog(emailData) {
     };
     actions.appendChild(codeBtn);
   }
+
+  const closeBtn = document.createElement('button');
+  closeBtn.innerText = 'Cerrar';
+  closeBtn.onclick = () => overlay.remove();
+  actions.appendChild(closeBtn);
+
+  dialog.appendChild(title);
+  dialog.appendChild(content);
+  dialog.appendChild(actions);
+  overlay.appendChild(dialog);
+  document.body.appendChild(overlay);
+}
+
+function showInboxDialog(messages) {
+  const overlay = document.createElement('div');
+  overlay.className = 'tempmail-dialog-overlay';
+
+  // Bloquear eventos para que no suban al DOM de la página (evita conflictos con React/Radix de Felo)
+  const stopEvents = (e) => e.stopPropagation();
+  overlay.addEventListener('click', stopEvents);
+  overlay.addEventListener('mousedown', stopEvents);
+  overlay.addEventListener('mouseup', stopEvents);
+  overlay.addEventListener('pointerdown', stopEvents);
+  overlay.addEventListener('pointerup', stopEvents);
+
+  const dialog = document.createElement('div');
+  dialog.className = 'tempmail-dialog';
+
+  const title = document.createElement('h3');
+  title.innerText = 'Bandeja de Entrada';
+
+  const content = document.createElement('div');
+  content.className = 'tempmail-dialog-content';
+  
+  messages.forEach(msg => {
+    const div = document.createElement('div');
+    div.style.borderBottom = '1px solid #e5e7eb';
+    div.style.padding = '8px';
+    div.style.marginBottom = '8px';
+    div.style.cursor = 'pointer';
+    div.style.background = '#ffffff';
+    div.style.borderRadius = '4px';
+    div.style.transition = 'background 0.2s';
+    div.onmouseenter = () => div.style.background = '#f3f4f6';
+    div.onmouseleave = () => div.style.background = '#ffffff';
+    
+    div.onclick = () => {
+      overlay.remove();
+      showEmailDialog(msg);
+    };
+    
+    const from = document.createElement('strong');
+    from.textContent = msg.from.address || 'Desconocido';
+    from.style.display = 'block';
+    
+    const subject = document.createElement('span');
+    subject.textContent = msg.subject || 'Sin Asunto';
+    subject.style.display = 'block';
+    subject.style.color = '#4b5563';
+    subject.style.fontWeight = 'bold';
+    subject.style.marginTop = '4px';
+
+    const snippet = document.createElement('div');
+    snippet.textContent = msg.text || msg.intro || '';
+    snippet.style.color = '#6b7280';
+    snippet.style.marginTop = '8px';
+    snippet.style.fontSize = '12px';
+    snippet.style.whiteSpace = 'pre-wrap';
+
+    div.appendChild(from);
+    div.appendChild(subject);
+    div.appendChild(snippet);
+    content.appendChild(div);
+  });
+
+  const actions = document.createElement('div');
+  actions.className = 'tempmail-dialog-actions';
 
   const closeBtn = document.createElement('button');
   closeBtn.innerText = 'Cerrar';
